@@ -1,0 +1,309 @@
+<!DOCTYPE html>
+<html lang="en" data-theme="light">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover" />
+  <title>ScholarAim</title>
+  <link rel="icon" href="/favicon.ico" />
+  <link rel="manifest" href="/manifest.webmanifest" />
+  <link rel="stylesheet" href="/styles.css?v=7" />
+</head>
+<body>
+  <!-- ========== LOGIN SCREEN ========== -->
+  <div id="login-screen" class="login-screen">
+    <section class="login-card" aria-labelledby="login-app-name">
+      <div class="brand-lockup">
+        <div class="brand-badge" aria-hidden="true">S</div>
+        <h1 id="login-app-name" class="app-title">ScholarAim</h1>
+      </div>
+      <p class="login-subtitle">
+        A faster, cleaner window into HAC — with real GPA, tasks, college plan &amp; AI study help.
+      </p>
+
+      <form id="hac-login-form" class="login-form">
+        <label class="field-label" for="hac-username">HAC Username</label>
+        <input
+          id="hac-username"
+          name="username"
+          type="text"
+          autocomplete="username"
+          placeholder="s123456"
+          required
+        />
+
+        <label class="field-label" for="hac-password">HAC Password</label>
+        <input
+          id="hac-password"
+          name="password"
+          type="password"
+          autocomplete="current-password"
+          placeholder="••••••••••"
+          required
+        />
+
+        <details class="district-details">
+          <summary>District HAC URL (Frisco ISD default)</summary>
+          <input
+            id="hac-url"
+            name="hac_url"
+            type="url"
+            value="https://hac.friscoisd.org"
+            placeholder="https://hac.friscoisd.org"
+          />
+        </details>
+
+        <label class="checkbox-row">
+          <input id="hac-remember" type="checkbox" checked />
+          <span>Remember me on this device</span>
+        </label>
+
+        <div id="login-error" class="alert-error hidden" role="alert"></div>
+
+        <button id="hac-signin-btn" type="submit" class="btn btn-primary btn-full">
+          Sign in with HAC
+        </button>
+      </form>
+
+      <div class="divider"><span>or explore sample data</span></div>
+
+      <button id="demo-signin-btn" type="button" class="btn btn-secondary btn-full">
+        Try Demo Student (Sample Data)
+      </button>
+
+      <p class="login-disclaimer">
+        Unofficial student portal for Home Access Center. Not affiliated with Frisco ISD.
+        Your HAC password is sent over HTTPS, encrypted for your active session to enable one-click Refresh, and wiped on sign-out.
+      </p>
+
+      <nav class="login-links" aria-label="Information">
+        <button type="button" class="link-btn" data-guide="faq">FAQ</button>
+        <button type="button" class="link-btn" data-guide="gpa">GPA guide</button>
+        <button type="button" class="link-btn" data-guide="hac">HAC guide</button>
+        <button type="button" class="link-btn" data-guide="privacy">Privacy</button>
+      </nav>
+    </section>
+  </div>
+
+  <!-- ========== MAIN APP SHELL ========== -->
+  <div id="app-shell" class="app-shell hidden">
+    <!-- Top Header (Desktop Nav + Mobile Header) -->
+    <header class="top-header">
+      <div class="header-left">
+        <div class="brand-badge brand-badge-sm" aria-hidden="true">S</div>
+        <span class="header-title app-title">ScholarAim</span>
+        <span id="demo-pill" class="pill pill-amber hidden">Demo</span>
+      </div>
+
+      <!-- Desktop Inline Navigation -->
+      <nav class="desktop-nav" aria-label="Primary">
+        <button type="button" class="nav-pill active" data-tab="home">Home</button>
+        <button type="button" class="nav-pill" data-tab="grades">Grades</button>
+        <button type="button" class="nav-pill" data-tab="tasks">Tasks</button>
+        <button type="button" class="nav-pill" data-tab="college">College</button>
+        <button type="button" class="nav-pill" data-tab="ai_help">AI Help</button>
+        <button type="button" class="nav-pill" id="desktop-more-btn">More ▾</button>
+      </nav>
+
+      <div class="header-actions">
+        <button
+          type="button"
+          id="header-blur-grades-btn"
+          class="btn btn-secondary btn-sm nowrap-meta"
+          data-blur-grades-btn="1"
+          aria-pressed="false"
+          title="Blur all grades and GPAs until you hover over them"
+          onclick="toggleBlurGrades()"
+        >
+          👁️ Blur Grades
+        </button>
+        <button type="button" id="open-connect-btn" class="btn btn-ghost btn-sm">
+          Connect HAC &amp; Canvas
+        </button>
+        <button type="button" id="open-more-mobile-btn" class="icon-btn mobile-only" aria-label="More menu">
+          ☰
+        </button>
+        <button type="button" id="avatar-btn" class="avatar-btn" aria-label="Account and settings">
+          MP
+        </button>
+      </div>
+    </header>
+
+    <div class="app-body">
+      <!-- Optional Desktop Left Sidebar (toggled in Settings) -->
+      <aside id="left-sidebar" class="left-sidebar hidden" aria-label="Sidebar navigation">
+        <div class="sidebar-group">
+          <div class="sidebar-label">MAIN</div>
+          <button type="button" class="sidebar-item active" data-tab="home">🏠 Home</button>
+          <button type="button" class="sidebar-item" data-tab="grades">📊 Grades &amp; GPA</button>
+          <button type="button" class="sidebar-item" data-tab="tasks">✅ Tasks &amp; Agenda</button>
+          <button type="button" class="sidebar-item" data-tab="college">🎓 College Plan</button>
+          <button type="button" class="sidebar-item" data-tab="ai_help">✨ AI Help</button>
+        </div>
+        <div class="sidebar-group">
+          <div class="sidebar-label">RECORDS</div>
+          <button type="button" class="sidebar-item" data-tab="trends">📈 Trends</button>
+          <button type="button" class="sidebar-item" data-tab="schedule">🗓️ Schedule</button>
+          <button type="button" class="sidebar-item" data-tab="teachers">👩‍🏫 Teachers</button>
+          <button type="button" class="sidebar-item" data-tab="interim">📝 Interim Progress</button>
+          <button type="button" class="sidebar-item" data-tab="transcript">📜 Transcript</button>
+          <button type="button" class="sidebar-item" data-tab="attendance">🕒 Attendance</button>
+        </div>
+        <div class="sidebar-group">
+          <div class="sidebar-label">MORE</div>
+          <button type="button" class="sidebar-item" data-tab="guides">📘 Guides &amp; FAQ</button>
+          <button type="button" class="sidebar-item" data-tab="settings">⚙️ Settings</button>
+        </div>
+      </aside>
+
+      <!-- Main Page Content Container -->
+      <main id="page-content" class="page-content"></main>
+    </div>
+
+    <!-- Mobile 5-Tab Bottom Bar -->
+    <nav class="bottom-nav" aria-label="Bottom Navigation">
+      <button type="button" class="bottom-tab active" data-tab="home">
+        <span class="tab-icon">🏠</span>
+        <span class="tab-label">Home</span>
+      </button>
+      <button type="button" class="bottom-tab" data-tab="grades">
+        <span class="tab-icon">📊</span>
+        <span class="tab-label">Grades</span>
+      </button>
+      <button type="button" class="bottom-tab" data-tab="tasks">
+        <span class="tab-icon">✅</span>
+        <span class="tab-label">Tasks</span>
+      </button>
+      <button type="button" class="bottom-tab" data-tab="college">
+        <span class="tab-icon">🎓</span>
+        <span class="tab-label">College</span>
+      </button>
+      <button type="button" class="bottom-tab" data-tab="ai_help">
+        <span class="tab-icon">✨</span>
+        <span class="tab-label">AI Help</span>
+      </button>
+    </nav>
+  </div>
+
+  <!-- ========== MORE MENU POPOVER / SHEET ========== -->
+  <div id="more-menu" class="more-menu hidden" role="dialog" aria-label="More pages">
+    <div class="more-section">
+      <div class="more-heading">RECORDS</div>
+      <button type="button" class="more-item" data-tab="trends">📈 Trends</button>
+      <button type="button" class="more-item" data-tab="schedule">🗓️ Schedule (A/B Day)</button>
+      <button type="button" class="more-item" data-tab="teachers">👩‍🏫 Teachers</button>
+      <button type="button" class="more-item" data-tab="interim">📝 Interim Progress</button>
+      <button type="button" class="more-item" data-tab="transcript">📜 Transcript</button>
+      <button type="button" class="more-item" data-tab="attendance">🕒 Attendance</button>
+    </div>
+    <div class="more-section">
+      <div class="more-heading">INFO</div>
+      <button type="button" class="more-item" data-guide="faq">❓ FAQ</button>
+      <button type="button" class="more-item" data-guide="gpa">📐 GPA Guide</button>
+      <button type="button" class="more-item" data-guide="hac">🔗 HAC Guide</button>
+      <button type="button" class="more-item" data-guide="privacy">🔒 Privacy</button>
+    </div>
+    <div class="more-section">
+      <button type="button" class="more-item" id="more-connect-btn">🔗 Connect HAC &amp; Canvas</button>
+      <button type="button" class="more-item" data-tab="settings">⚙️ Settings &amp; Themes</button>
+    </div>
+  </div>
+
+  <!-- ========== HAC & CANVAS CONNECT MODAL ========== -->
+  <dialog id="connect-dialog" class="modal-dialog" role="dialog" aria-modal="true" aria-labelledby="connect-dialog-title">
+    <div class="modal-card">
+      <div class="modal-header">
+        <h2 id="connect-dialog-title">Connect HAC &amp; Canvas</h2>
+        <button type="button" class="icon-btn" id="close-connect-dialog" aria-label="Close">✕</button>
+      </div>
+      <p class="muted">
+        Link your school portals so ScholarAim can keep your grades and upcoming assignments in one place.
+      </p>
+
+      <div class="connect-block">
+        <div class="connect-row">
+          <div>
+            <strong>Home Access Center (HAC)</strong>
+            <div class="muted small" id="hac-status-text">Checking status...</div>
+          </div>
+          <span id="hac-status-pill" class="pill">Connected</span>
+        </div>
+        <form id="hac-resync-form" class="hidden" style="margin-top: 10px; display: grid; gap: 8px;">
+          <label class="field-label" for="hac-resync-password" style="margin: 0;">HAC Password (used once to pull live grades &amp; attendance — never saved)</label>
+          <div style="display: flex; gap: 8px; align-items: center;">
+            <input
+              id="hac-resync-password"
+              type="password"
+              placeholder="Enter HAC password"
+              autocomplete="current-password"
+              style="flex: 1; margin-bottom: 0;"
+              required
+            />
+            <button type="submit" id="hac-resync-submit" class="btn btn-primary btn-sm">Sync Live</button>
+          </div>
+          <div id="hac-resync-msg" class="small hidden"></div>
+        </form>
+        <button type="button" id="sync-hac-btn" class="btn btn-secondary btn-sm" style="margin-top: 8px;">
+          Refresh HAC Sync
+        </button>
+      </div>
+
+      <form id="canvas-connect-form" class="connect-block">
+        <div class="connect-row">
+          <div>
+            <strong>Canvas LMS</strong>
+            <div class="muted small">Paste your Canvas URL and Access Token, then click Save &amp; Sync.</div>
+          </div>
+          <span id="canvas-status-pill" class="pill">Not connected</span>
+        </div>
+
+        <label class="field-label" for="canvas-url">Canvas URL</label>
+        <input
+          id="canvas-url"
+          type="url"
+          placeholder="https://friscoisd.instructure.com"
+          required
+        />
+
+        <label class="field-label" for="canvas-token">Canvas Access Token</label>
+        <input
+          id="canvas-token"
+          type="password"
+          placeholder="Paste token from Canvas Account → Settings"
+          required
+        />
+
+        <div id="canvas-msg" class="small hidden"></div>
+
+        <button type="submit" class="btn btn-primary btn-full">
+          Save Token &amp; Manual Sync
+        </button>
+      </form>
+    </div>
+  </dialog>
+
+  <!-- ========== BUILT-IN GUIDES MODAL (Accessible from Login & App) ========== -->
+  <dialog id="guide-dialog" class="modal-dialog" role="dialog" aria-modal="true" aria-labelledby="guide-title">
+    <div class="modal-card modal-card-lg">
+      <div class="modal-header">
+        <h2 id="guide-title">ScholarAim Guide</h2>
+        <button type="button" class="icon-btn" id="close-guide-dialog" aria-label="Close">✕</button>
+      </div>
+      <div class="guide-tabs">
+        <button type="button" class="pill-tab active" data-guide-tab="faq">FAQ</button>
+        <button type="button" class="pill-tab" data-guide-tab="gpa">GPA Guide</button>
+        <button type="button" class="pill-tab" data-guide-tab="hac">HAC Guide</button>
+        <button type="button" class="pill-tab" data-guide-tab="privacy">Privacy</button>
+      </div>
+      <div id="guide-body" class="guide-body"></div>
+    </div>
+  </dialog>
+
+  <script src="/js/ai_help.js?v=11"></script>
+  <script src="/js/college.js?v=9"></script>
+  <script src="/js/tasks.js?v=6"></script>
+  <script src="/js/records.js?v=9"></script>
+  <script src="/js/grades.js?v=13"></script>
+  <script src="/js/dashboard.js?v=7"></script>
+  <script src="/js/app.js?v=9"></script>
+</body>
+</html>
