@@ -733,10 +733,210 @@ window.removeEditedWhatIf = function(assignId, event) {
 /* =========================================================================
    2. INTERACTIVE GPA CALCULATOR (Weighted/Unweighted, What-If Edits, EA Toggle)
    ========================================================================= */
+window.gpaLatestData = window.gpaLatestData || null;
+let gpaWhatIfToastTimer = null;
+
+function getGpaWhatIfStorageKey() {
+  const uid =
+    (typeof state !== "undefined" && state.user && (state.user.id || state.user.username)) ||
+    "guest";
+  return `scholaraim_gpa_whatif_snapshot_v1_${uid}`;
+}
+
+function normGpaNum(v) {
+  if (v === null || v === undefined || v === "") return null;
+  const n = Number(v);
+  if (Number.isNaN(n)) return null;
+  return Math.floor(n + 0.5);
+}
+
+function loadGpaWhatIfSnapshot() {
+  try {
+    const raw = localStorage.getItem(getGpaWhatIfStorageKey());
+    if (!raw) return null;
+    const parsed = JSON.parse(raw);
+    if (!parsed || typeof parsed !== "object" || !parsed.active) return null;
+    parsed.classes = parsed.classes || {};
+    parsed.transcript = parsed.transcript || {};
+    return parsed;
+  } catch {
+    return null;
+  }
+}
+
+function saveGpaWhatIfSnapshot(snapshot) {
+  try {
+    localStorage.setItem(getGpaWhatIfStorageKey(), JSON.stringify(snapshot));
+  } catch {
+    // Ignore storage quota errors
+  }
+}
+
+window.clearGpaWhatIfSnapshot = function () {
+  try {
+    localStorage.removeItem(getGpaWhatIfStorageKey());
+  } catch {
+    // Ignore storage errors
+  }
+};
+
+function captureOfficialGpaSnapshotIfNeeded(targetType, targetId) {
+  const existing = loadGpaWhatIfSnapshot();
+  const data = window.gpaLatestData || { classes: [], transcript: [] };
+  if (!existing) {
+    const snapshot = { active: true, classes: {}, transcript: {} };
+    for (const c of data.classes || []) {
+      snapshot.classes[String(c.id)] = {
+        name: c.name,
+        q1: c.q1 ?? null,
+        q2: c.q2 ?? null,
+        q3: c.q3 ?? null,
+        q4: c.q4 ?? null,
+        tier: c.tier,
+      };
+    }
+    for (const t of data.transcript || []) {
+      snapshot.transcript[String(t.id)] = {
+        name: t.name,
+        sem1: t.sem1 ?? null,
+        sem2: t.sem2 ?? null,
+        final_grade: t.final_grade ?? null,
+        tier: t.tier,
+      };
+    }
+    saveGpaWhatIfSnapshot(snapshot);
+    return { snapshot, isFirstEdit: true };
+  }
+
+  const key = String(targetId);
+  if (targetType === "class" && !existing.classes[key]) {
+    const c = (data.classes || []).find((x) => String(x.id) === key);
+    if (c) {
+      existing.classes[key] = {
+        name: c.name,
+        q1: c.q1 ?? null,
+        q2: c.q2 ?? null,
+        q3: c.q3 ?? null,
+        q4: c.q4 ?? null,
+        tier: c.tier,
+      };
+      saveGpaWhatIfSnapshot(existing);
+    }
+  } else if (targetType === "transcript" && !existing.transcript[key]) {
+    const t = (data.transcript || []).find((x) => String(x.id) === key);
+    if (t) {
+      existing.transcript[key] = {
+        name: t.name,
+        sem1: t.sem1 ?? null,
+        sem2: t.sem2 ?? null,
+        final_grade: t.final_grade ?? null,
+        tier: t.tier,
+      };
+      saveGpaWhatIfSnapshot(existing);
+    }
+  }
+  return { snapshot: existing, isFirstEdit: false };
+}
+
+function isClassFieldModified(cls, field, snapshot) {
+  if (!snapshot || !snapshot.active) return false;
+  const orig = snapshot.classes?.[String(cls.id)];
+  if (!orig) return false;
+  if (field === "tier") return cls.tier !== orig.tier;
+  return normGpaNum(cls[field]) !== normGpaNum(orig[field]);
+}
+
+function isTranscriptFieldModified(tr, field, snapshot) {
+  if (!snapshot || !snapshot.active) return false;
+  const orig = snapshot.transcript?.[String(tr.id)];
+  if (!orig) return false;
+  if (field === "tier") return tr.tier !== orig.tier;
+  return normGpaNum(tr[field]) !== normGpaNum(orig[field]);
+}
+
+function countGpaWhatIfChanges(data, snapshot) {
+  if (!snapshot || !snapshot.active) return 0;
+  let count = 0;
+  for (const c of data.classes || []) {
+    for (const f of ["q1", "q2", "q3", "q4", "tier"]) {
+      if (isClassFieldModified(c, f, snapshot)) count += 1;
+    }
+  }
+  for (const t of data.transcript || []) {
+    for (const f of ["sem1", "sem2", "tier"]) {
+      if (isTranscriptFieldModified(t, f, snapshot)) count += 1;
+    }
+  }
+  return count;
+}
+
+function formatGpaTierLabel(tier) {
+  if (tier === "AP") return "AP (6.0)";
+  if (tier === "Adv") return "Adv (5.5)";
+  if (tier === "Reg") return "Reg (5.0)";
+  return "None";
+}
+
+window.closeGpaWhatIfModal = function () {
+  const dlg = document.getElementById("gpa-whatif-modal");
+  if (dlg && dlg.open) dlg.close();
+};
+
+window.dismissGpaWhatIfToast = function () {
+  const el = document.getElementById("gpa-whatif-toast");
+  if (el) el.classList.add("hidden");
+  if (gpaWhatIfToastTimer) {
+    clearTimeout(gpaWhatIfToastTimer);
+    gpaWhatIfToastTimer = null;
+  }
+};
+
+function showGpaWhatIfToast(title, subtitle, variant = "whatif") {
+  const el = document.getElementById("gpa-whatif-toast");
+  if (!el) return;
+  el.classList.remove("hidden", "whatif-toast-success");
+  if (variant === "success") el.classList.add("whatif-toast-success");
+  el.innerHTML = `
+    <div>
+      <div class="whatif-toast-title">${esc(title)}</div>
+      <div class="whatif-toast-sub">${esc(subtitle)}</div>
+    </div>
+    <button type="button" class="whatif-toast-close" onclick="dismissGpaWhatIfToast()" aria-label="Dismiss">✕</button>
+  `;
+  if (gpaWhatIfToastTimer) clearTimeout(gpaWhatIfToastTimer);
+  gpaWhatIfToastTimer = setTimeout(() => {
+    el.classList.add("hidden");
+    gpaWhatIfToastTimer = null;
+  }, 4000);
+}
+
+function showGpaWhatIfPopup({ isFirstEdit, courseName, fieldLabel, newValue }) {
+  const summaryText = `You changed ${courseName} (${fieldLabel}) to ${newValue}.`;
+  if (isFirstEdit) {
+    const dlg = document.getElementById("gpa-whatif-modal");
+    const bodyEl = document.getElementById("gpa-whatif-modal-body");
+    if (bodyEl) {
+      bodyEl.textContent = `${summaryText} This is a What-If grade preview — your official grades are safely saved.`;
+    }
+    if (dlg && typeof dlg.showModal === "function") {
+      if (!dlg.open) dlg.showModal();
+      return;
+    }
+  }
+  showGpaWhatIfToast(
+    "This is a What-If Grade",
+    `${summaryText} Click Reset to Normal anytime to restore official grades.`
+  );
+}
+
 async function renderGpaSubTab(container) {
   try {
     const data = await api("/api/gpa");
     data.classes = (data.classes || []).filter(c => !c.name.toLowerCase().includes("advisory"));
+    window.gpaLatestData = data;
+    const whatIfSnapshot = loadGpaWhatIfSnapshot();
+    const isWhatIfMode = Boolean(whatIfSnapshot && whatIfSnapshot.active);
+    const whatIfChangeCount = countGpaWhatIfChanges(data, whatIfSnapshot);
     const countEa = Boolean(data.count_ea_courses);
     const roundHalfUp = (v) => {
       if (v === null || v === undefined || v === "") return null;
@@ -902,7 +1102,10 @@ async function renderGpaSubTab(container) {
       <div class="card">
         <div class="row-between" style="flex-wrap: wrap; gap: 10px; margin-bottom: 16px;">
           <div>
-            <h2 style="margin: 0; font-size: 1.15rem;">Courses that count</h2>
+            <div style="display: flex; align-items: center; gap: 8px; flex-wrap: wrap;">
+              <h2 style="margin: 0; font-size: 1.15rem;">Courses that count</h2>
+              ${isWhatIfMode ? `<span class="pill pill-amber">What-If Active${whatIfChangeCount > 0 ? ` · ${whatIfChangeCount} edit${whatIfChangeCount === 1 ? "" : "s"}` : ""}</span>` : ""}
+            </div>
             <div class="muted small">${selectedCount} counted in GPA · ${data.semester_credits} cr this semester</div>
           </div>
           <div style="display: flex; align-items: center; gap: 12px; flex-wrap: wrap;">
@@ -913,6 +1116,11 @@ async function renderGpaSubTab(container) {
             <button class="btn btn-secondary btn-sm" onclick="selectAllGpa(true)">Select all</button>
             <button class="btn btn-secondary btn-sm" onclick="selectAllGpa(false)">Clear</button>
             <button class="btn btn-primary btn-sm" onclick="promptAddCustomCourse()">+ Add Course</button>
+            ${
+              isWhatIfMode
+                ? `<button type="button" id="gpa-reset-normal-btn" class="btn btn-whatif-reset btn-sm" onclick="resetGpaToNormal()" title="Restore all current and transcript courses back to your official grades and tiers">↺ Reset to Normal</button>`
+                : ""
+            }
           </div>
         </div>
 
@@ -943,19 +1151,19 @@ async function renderGpaSubTab(container) {
                     <div class="muted small">${esc(c.period ? 'Period ' + c.period : 'Custom')}</div>
                   </td>
                   <td style="padding: 4px;">
-                    <input class="gpa-num-input grade-sensitive" style="width: 68px; min-width: 68px; padding: 6px 4px; margin-bottom: 0; text-align: center;" type="number" min="0" max="105" value="${roundGrade(c.q1)}" onchange="editClassGrade(${c.id}, 'q1', this.value)" />
+                    <input class="gpa-num-input grade-sensitive ${isClassFieldModified(c, "q1", whatIfSnapshot) ? "gpa-whatif-changed" : ""}" style="width: 68px; min-width: 68px; padding: 6px 4px; margin-bottom: 0; text-align: center;" type="number" min="0" max="105" value="${roundGrade(c.q1)}" onchange="editClassGrade(${c.id}, 'q1', this.value)" />
                   </td>
                   <td style="padding: 4px;">
-                    <input class="gpa-num-input grade-sensitive" style="width: 68px; min-width: 68px; padding: 6px 4px; margin-bottom: 0; text-align: center;" type="number" min="0" max="105" value="${roundGrade(c.q2)}" onchange="editClassGrade(${c.id}, 'q2', this.value)" />
+                    <input class="gpa-num-input grade-sensitive ${isClassFieldModified(c, "q2", whatIfSnapshot) ? "gpa-whatif-changed" : ""}" style="width: 68px; min-width: 68px; padding: 6px 4px; margin-bottom: 0; text-align: center;" type="number" min="0" max="105" value="${roundGrade(c.q2)}" onchange="editClassGrade(${c.id}, 'q2', this.value)" />
                   </td>
                   <td style="padding: 4px;">
-                    <input class="gpa-num-input grade-sensitive" style="width: 68px; min-width: 68px; padding: 6px 4px; margin-bottom: 0; text-align: center;" type="number" min="0" max="105" value="${roundGrade(c.q3)}" onchange="editClassGrade(${c.id}, 'q3', this.value)" />
+                    <input class="gpa-num-input grade-sensitive ${isClassFieldModified(c, "q3", whatIfSnapshot) ? "gpa-whatif-changed" : ""}" style="width: 68px; min-width: 68px; padding: 6px 4px; margin-bottom: 0; text-align: center;" type="number" min="0" max="105" value="${roundGrade(c.q3)}" onchange="editClassGrade(${c.id}, 'q3', this.value)" />
                   </td>
                   <td style="padding: 4px;">
-                    <input class="gpa-num-input grade-sensitive" style="width: 68px; min-width: 68px; padding: 6px 4px; margin-bottom: 0; text-align: center;" type="number" min="0" max="105" value="${roundGrade(c.q4)}" onchange="editClassGrade(${c.id}, 'q4', this.value)" />
+                    <input class="gpa-num-input grade-sensitive ${isClassFieldModified(c, "q4", whatIfSnapshot) ? "gpa-whatif-changed" : ""}" style="width: 68px; min-width: 68px; padding: 6px 4px; margin-bottom: 0; text-align: center;" type="number" min="0" max="105" value="${roundGrade(c.q4)}" onchange="editClassGrade(${c.id}, 'q4', this.value)" />
                   </td>
                   <td style="padding: 4px 6px;">
-                    <select class="gpa-tier-select" onchange="editClassTier(${c.id}, this.value)">
+                    <select class="gpa-tier-select ${isClassFieldModified(c, "tier", whatIfSnapshot) ? "gpa-whatif-changed" : ""}" onchange="editClassTier(${c.id}, this.value)">
                       <option value="AP" ${c.tier === "AP" ? "selected" : ""}>AP (6.0)</option>
                       <option value="Adv" ${c.tier === "Adv" ? "selected" : ""}>Adv (5.5)</option>
                       <option value="Reg" ${c.tier === "Reg" ? "selected" : ""}>Reg (5.0)</option>
@@ -997,13 +1205,13 @@ async function renderGpaSubTab(container) {
                     <div class="muted small">${esc(t.school_year)} · ${esc(t.grade_level)}</div>
                   </td>
                   <td style="padding: 4px;">
-                    <input class="gpa-num-input grade-sensitive" style="width: 68px; min-width: 68px; padding: 6px 4px; margin-bottom: 0; text-align: center;" type="number" min="0" max="100" value="${roundGrade(t.sem1)}" onchange="editTranscriptGrade(${t.id}, 'sem1', this.value)" />
+                    <input class="gpa-num-input grade-sensitive ${isTranscriptFieldModified(t, "sem1", whatIfSnapshot) ? "gpa-whatif-changed" : ""}" style="width: 68px; min-width: 68px; padding: 6px 4px; margin-bottom: 0; text-align: center;" type="number" min="0" max="100" value="${roundGrade(t.sem1)}" onchange="editTranscriptGrade(${t.id}, 'sem1', this.value)" />
                   </td>
                   <td style="padding: 4px;">
-                    <input class="gpa-num-input grade-sensitive" style="width: 68px; min-width: 68px; padding: 6px 4px; margin-bottom: 0; text-align: center;" type="number" min="0" max="100" value="${roundGrade(t.sem2)}" onchange="editTranscriptGrade(${t.id}, 'sem2', this.value)" />
+                    <input class="gpa-num-input grade-sensitive ${isTranscriptFieldModified(t, "sem2", whatIfSnapshot) ? "gpa-whatif-changed" : ""}" style="width: 68px; min-width: 68px; padding: 6px 4px; margin-bottom: 0; text-align: center;" type="number" min="0" max="100" value="${roundGrade(t.sem2)}" onchange="editTranscriptGrade(${t.id}, 'sem2', this.value)" />
                   </td>
                   <td style="padding: 4px 6px;">
-                    <select class="gpa-tier-select" onchange="editTranscriptTier(${t.id}, this.value)">
+                    <select class="gpa-tier-select ${isTranscriptFieldModified(t, "tier", whatIfSnapshot) ? "gpa-whatif-changed" : ""}" onchange="editTranscriptTier(${t.id}, this.value)">
                       <option value="AP" ${t.tier === "AP" ? "selected" : ""}>AP (6.0)</option>
                       <option value="Adv" ${t.tier === "Adv" ? "selected" : ""}>Adv (5.5)</option>
                       <option value="Reg" ${t.tier === "Reg" ? "selected" : ""}>Reg (5.0)</option>
@@ -1136,36 +1344,157 @@ window.toggleCourseInc = async function(id, isIncluded, isTranscript) {
 
 window.editClassGrade = async function(id, quarter, val) {
   const num = val.trim() ? Math.round(parseFloat(val)) : null;
+  const cur = (window.gpaLatestData?.classes || []).find((c) => c.id === id);
+  if (cur && normGpaNum(cur[quarter]) === num) return;
+
+  const { isFirstEdit } = captureOfficialGpaSnapshotIfNeeded("class", id);
   await api(`/api/gpa/classes/${id}`, {
     method: "PATCH",
     body: JSON.stringify({ [quarter]: num })
   });
-  renderGpaSubTab(document.getElementById("grades-subtab-content"));
+  await renderGpaSubTab(document.getElementById("grades-subtab-content"));
+  showGpaWhatIfPopup({
+    isFirstEdit,
+    courseName: cur?.name || "Course",
+    fieldLabel: quarter.toUpperCase(),
+    newValue: num !== null ? String(num) : "blank",
+  });
 };
 
 window.editClassTier = async function(id, tier) {
+  const cur = (window.gpaLatestData?.classes || []).find((c) => c.id === id);
+  if (cur && cur.tier === tier) return;
+
+  const { isFirstEdit } = captureOfficialGpaSnapshotIfNeeded("class", id);
   await api(`/api/gpa/classes/${id}`, {
     method: "PATCH",
     body: JSON.stringify({ tier })
   });
-  renderGpaSubTab(document.getElementById("grades-subtab-content"));
+  await renderGpaSubTab(document.getElementById("grades-subtab-content"));
+  showGpaWhatIfPopup({
+    isFirstEdit,
+    courseName: cur?.name || "Course",
+    fieldLabel: "Tier",
+    newValue: formatGpaTierLabel(tier),
+  });
 };
 
 window.editTranscriptGrade = async function(id, semField, val) {
   const num = val.trim() ? Math.round(parseFloat(val)) : null;
+  const cur = (window.gpaLatestData?.transcript || []).find((t) => t.id === id);
+  if (cur && normGpaNum(cur[semField]) === num) return;
+
+  const { isFirstEdit } = captureOfficialGpaSnapshotIfNeeded("transcript", id);
   await api(`/api/gpa/transcript/${id}`, {
     method: "PATCH",
     body: JSON.stringify({ [semField]: num })
   });
-  renderGpaSubTab(document.getElementById("grades-subtab-content"));
+  await renderGpaSubTab(document.getElementById("grades-subtab-content"));
+  showGpaWhatIfPopup({
+    isFirstEdit,
+    courseName: cur?.name || "Transcript Course",
+    fieldLabel: semField === "sem1" ? "Sem 1" : "Sem 2",
+    newValue: num !== null ? String(num) : "blank",
+  });
 };
 
 window.editTranscriptTier = async function(id, tier) {
+  const cur = (window.gpaLatestData?.transcript || []).find((t) => t.id === id);
+  if (cur && cur.tier === tier) return;
+
+  const { isFirstEdit } = captureOfficialGpaSnapshotIfNeeded("transcript", id);
   await api(`/api/gpa/transcript/${id}`, {
     method: "PATCH",
     body: JSON.stringify({ tier })
   });
-  renderGpaSubTab(document.getElementById("grades-subtab-content"));
+  await renderGpaSubTab(document.getElementById("grades-subtab-content"));
+  showGpaWhatIfPopup({
+    isFirstEdit,
+    courseName: cur?.name || "Transcript Course",
+    fieldLabel: "Tier",
+    newValue: formatGpaTierLabel(tier),
+  });
+};
+
+window.resetGpaToNormal = async function() {
+  const snapshot = loadGpaWhatIfSnapshot();
+  window.closeGpaWhatIfModal();
+  const btn = document.getElementById("gpa-reset-normal-btn");
+  if (btn) {
+    btn.disabled = true;
+    btn.textContent = "Resetting...";
+  }
+  try {
+    const currentData = window.gpaLatestData || (await api("/api/gpa"));
+    const tasks = [];
+
+    if (snapshot) {
+      for (const c of currentData.classes || []) {
+        const orig = snapshot.classes?.[String(c.id)];
+        if (!orig) continue;
+        const needsRestore =
+          c.q1 !== orig.q1 ||
+          c.q2 !== orig.q2 ||
+          c.q3 !== orig.q3 ||
+          c.q4 !== orig.q4 ||
+          c.tier !== orig.tier;
+        if (needsRestore) {
+          tasks.push(
+            api(`/api/gpa/classes/${c.id}`, {
+              method: "PATCH",
+              body: JSON.stringify({
+                q1: orig.q1,
+                q2: orig.q2,
+                q3: orig.q3,
+                q4: orig.q4,
+                tier: orig.tier,
+              }),
+            })
+          );
+        }
+      }
+
+      for (const t of currentData.transcript || []) {
+        const orig = snapshot.transcript?.[String(t.id)];
+        if (!orig) continue;
+        const needsRestore =
+          t.sem1 !== orig.sem1 ||
+          t.sem2 !== orig.sem2 ||
+          t.final_grade !== orig.final_grade ||
+          t.tier !== orig.tier;
+        if (needsRestore) {
+          tasks.push(
+            api(`/api/gpa/transcript/${t.id}`, {
+              method: "PATCH",
+              body: JSON.stringify({
+                sem1: orig.sem1,
+                sem2: orig.sem2,
+                final_grade: orig.final_grade,
+                tier: orig.tier,
+              }),
+            })
+          );
+        }
+      }
+    }
+
+    if (tasks.length > 0) {
+      await Promise.all(tasks);
+    }
+    window.clearGpaWhatIfSnapshot();
+    await renderGpaSubTab(document.getElementById("grades-subtab-content"));
+    showGpaWhatIfToast(
+      "Official Grades Restored",
+      "All current and transcript courses are back to your official grades and tiers.",
+      "success"
+    );
+  } catch (err) {
+    showGpaWhatIfToast("Could not reset grades", err.message || "Please try again.");
+    if (btn) {
+      btn.disabled = false;
+      btn.textContent = "↺ Reset to Normal";
+    }
+  }
 };
 
 window.selectAllGpa = async function(selectState) {

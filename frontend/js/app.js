@@ -54,8 +54,9 @@ const ACCENT_SWATCHES = [
 // ---------- API Helper ----------
 async function api(path, options = {}) {
   const res = await fetch(path, {
-    headers: { "Content-Type": "application/json", ...(options.headers || {}) },
+    credentials: "same-origin",
     ...options,
+    headers: { "Content-Type": "application/json", ...(options.headers || {}) },
   });
   const data = await res.json().catch(() => ({}));
   if (!res.ok) {
@@ -569,12 +570,14 @@ function renderSettingsPage(container) {
   document.getElementById("clear-cache-btn").addEventListener("click", async () => {
     await api("/api/privacy/clear-cache", { method: "POST" });
     localStorage.removeItem("scholaraim_settings");
+    if (typeof window.clearGpaWhatIfSnapshot === "function") window.clearGpaWhatIfSnapshot();
     alert("Cached scenarios and local browser cache cleared.");
   });
 
   document.getElementById("delete-data-btn").addEventListener("click", async () => {
     if (!confirm("Reset/delete your ScholarAim data and sign out?")) return;
     await api("/api/privacy/delete-data", { method: "DELETE" });
+    if (typeof window.clearGpaWhatIfSnapshot === "function") window.clearGpaWhatIfSnapshot();
     showLoginScreen();
   });
 
@@ -738,6 +741,7 @@ async function init() {
   });
   document.getElementById("sync-hac-btn").addEventListener("click", async () => {
     const data = await api("/api/hac/refresh", { method: "POST" });
+    if (typeof window.clearGpaWhatIfSnapshot === "function") window.clearGpaWhatIfSnapshot();
     document.getElementById("hac-status-text").textContent = `Synced at ${data.synced_at}`;
     renderPage();
   });
@@ -762,6 +766,7 @@ async function init() {
           body: JSON.stringify({ password }),
         });
         if (pwInput) pwInput.value = "";
+        if (typeof window.clearGpaWhatIfSnapshot === "function") window.clearGpaWhatIfSnapshot();
         state.user.last_synced_at = res.synced_at;
         document.getElementById("hac-status-text").textContent = `${state.user.hac_url} (${state.user.username}) · Synced ${res.synced_at}`;
         msg.style.color = "var(--success, #16a34a)";

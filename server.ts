@@ -30,6 +30,9 @@ import { aiRouter } from "./server/routes/ai.js";
 const FRONTEND_DIR = path.resolve(process.cwd(), "frontend");
 const PORT = Number(process.env.PORT || 3000);
 const HOST = "0.0.0.0";
+const PREVIEW_API_TARGET = (
+  process.env.PREVIEW_API_TARGET ?? "https://scholaraim-2r4kismoha-uc.a.run.app"
+).replace(/\/+$/, "");
 
 const app = express();
 app.set("trust proxy", 1);
@@ -40,6 +43,98 @@ app.use(
     credentials: true,
   })
 );
+
+// Transparent preview proxy: forwards /api/* to the live backend on Cloud Run
+// while preserving exact paths, payloads, and iframe-compatible session cookies.
+if (PREVIEW_API_TARGET) {
+  app.use("/api", async (req, res, next) => {
+    if (req.path === "/health") return next();
+    try {
+      const targetUrl = `${PREVIEW_API_TARGET}${req.originalUrl}`;
+      const skipReqHeaders = new Set([
+        "host",
+        "connection",
+        "content-length",
+        "transfer-encoding",
+        "origin",
+        "referer",
+        "accept-encoding",
+      ]);
+      const fwdHeaders: Record<string, string> = {};
+      for (const [k, v] of Object.entries(req.headers)) {
+        if (skipReqHeaders.has(k.toLowerCase()) || v === undefined) continue;
+        fwdHeaders[k] = Array.isArray(v) ? v.join(", ") : String(v);
+      }
+
+      let body: Buffer | undefined;
+      if (req.method !== "GET" && req.method !== "HEAD") {
+        const chunks: Buffer[] = [];
+        for await (const chunk of req) {
+          chunks.push(Buffer.isBuffer(chunk) ? chunk : Buffer.from(chunk));
+        }
+        if (chunks.length > 0) {
+          body = Buffer.concat(chunks);
+        }
+      }
+
+      const upstream = await fetch(targetUrl, {
+        method: req.method,
+        headers: fwdHeaders,
+        body: body ? new Uint8Array(body) : undefined,
+        redirect: "manual",
+      });
+
+      const skipResHeaders = new Set([
+        "transfer-encoding",
+        "connection",
+        "content-encoding",
+        "content-length",
+        "set-cookie",
+      ]);
+      upstream.headers.forEach((value, key) => {
+        if (!skipResHeaders.has(key.toLowerCase())) {
+          res.setHeader(key, value);
+        }
+      });
+
+      const setCookies =
+        typeof upstream.headers.getSetCookie === "function"
+          ? upstream.headers.getSetCookie()
+          : [];
+      if (setCookies.length > 0) {
+        const isHttps =
+          req.secure ||
+          String(req.headers["x-forwarded-proto"] || "")
+            .toLowerCase()
+            .includes("https");
+        const rewritten = setCookies.map((c) => {
+          let out = c.replace(/;\s*Domain=[^;]+/gi, "");
+          if (isHttps) {
+            if (/;\s*SameSite=[^;]+/i.test(out)) {
+              out = out.replace(/;\s*SameSite=[^;]+/gi, "; SameSite=None");
+            } else {
+              out += "; SameSite=None";
+            }
+            if (!/;\s*Secure\b/i.test(out)) {
+              out += "; Secure";
+            }
+          }
+          return out;
+        });
+        res.setHeader("Set-Cookie", rewritten);
+      }
+
+      const resBuf = Buffer.from(await upstream.arrayBuffer());
+      res.status(upstream.status).send(resBuf);
+    } catch (err) {
+      console.error("[preview-proxy] upstream error:", err);
+      res
+        .status(502)
+        .json({ detail: "Unable to reach upstream ScholarAim API." });
+    }
+  });
+}
+
 app.use(cookieParser());
 app.use(express.json({ limit: "20mb" }));
 
