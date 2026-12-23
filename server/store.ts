@@ -338,14 +338,14 @@ export function seedDemoData(): UserRecord {
       number,
     ]
   > = [
-    ["SCI21100", "AP Biology", "Laura Roden", "rodenl@friscoisd.org", "B225", "1", "B", "S1", "AP", 1.0, 88.0, 96.75],
-    ["FNA25150", "Band E: YR 1 S1", "Antuon Lopez-Leon", "lopezleona@friscoisd.org", "F113", "2", "B", "S1", "Reg", 1.0, 100.0, 100.0],
-    ["ELA21100", "Debate I", "Journey O'Neal", "onealj@friscoisd.org", "B311", "3", "B", "S1", "Reg", 1.0, 100.0, 96.67],
-    ["ELA11500", "GT Humanities I / Eng 1 Adv", "Gladys Hopkins", "hopkinsgl@friscoisd.org", "B330", "4", "B", "S1", "Adv", 1.0, 97.9, 93.27],
-    ["FNA25141", "Percussion YR 1 S1", "Antuon Lopez-Leon", "lopezleona@friscoisd.org", "F113", "1", "A", "S1", "Reg", 1.0, 97.4, 93.43],
-    ["MTH23200", "Geometry Advanced", "Daniel Jorgensen", "jorgensend@friscoisd.org", "B210", "2", "A", "S1", "Adv", 1.0, 97.0, 99.2],
-    ["SST21100", "AP Human Geography", "Tyler Garrigus", "garrigust@friscoisd.org", "B114", "3", "A", "S1", "AP", 1.0, 98.3, 96.0],
-    ["TEC21250", "AP Computer Science Prin", "Gerry Skiles", "skilesg@friscoisd.org", "B260", "4", "A", "S1", "AP", 1.0, 99.4, 93.0],
+    ["SCI24300Y", "AP Chemistry", "Marcus Vance", "vancem@friscoisd.org", "B218", "1", "B", "S1", "AP", 1.0, 86.4, 91.8],
+    ["MTH12200Y", "Algebra II Advanced", "Elena Morales", "moralese@friscoisd.org", "B204", "2", "B", "S1", "Adv", 1.0, 94.2, 89.6],
+    ["SST22300Y", "AP World History", "Nathan Brooks", "brooksn@friscoisd.org", "B122", "3", "B", "S1", "AP", 1.0, 92.5, 95.4],
+    ["FLG23200Y", "Spanish 3 Advanced", "Sofia Delgado", "delgados@friscoisd.org", "C115", "4", "B", "S1", "Adv", 1.0, 88.7, 93.1],
+    ["ELA12200Y", "English II Advanced", "Claire Bennett", "bennettc@friscoisd.org", "B314", "1", "A", "S1", "Adv", 1.0, 91.3, 94.8],
+    ["TEC21300Y", "AP Computer Science A", "Devin Patel", "pateld@friscoisd.org", "B258", "2", "A", "S1", "AP", 1.0, 96.8, 98.2],
+    ["SST45500Y", "AP Psychology with Social Studies Research", "Hannah Cho", "choh@friscoisd.org", "B130", "3", "A", "S1", "AP", 1.0, 83.5, 87.9],
+    ["FNA12102Y", "Art II Ceramics", "Jordan Reyes", "reyesj@friscoisd.org", "F108", "4", "A", "S1", "Reg", 1.0, 98.5, 96.2],
   ];
 
   const classIds = new Map<string, number>();
@@ -391,14 +391,16 @@ export function seedDemoData(): UserRecord {
   const sampleAssignments: Array<
     [number | null, string, string, number | null, number, string, number, number, string, string]
   > = [
-    [classIds.get("AP Biology") ?? null, "Signal Transduction Progress Check", "Progress", 75.0, 100.0, isoOffset(-2), 1, 0, "hac", shortDateOffset(-2)],
-    [classIds.get("AP Biology") ?? null, "Unit 5 Cellular Respiration Lab", "Assessments", 98.0, 100.0, isoOffset(-4), 1, 0, "hac", shortDateOffset(-4)],
-    [classIds.get("AP Human Geography") ?? null, "Unit 4 Political Patterns MCQ", "Assessments", 90.0, 100.0, isoOffset(-3), 1, 0, "hac", shortDateOffset(-3)],
-    [classIds.get("AP Human Geography") ?? null, "Unit 4 FRQ Writing", "Progress", 100.0, 100.0, isoOffset(-1), 1, 0, "hac", shortDateOffset(-1)],
-    [classIds.get("GT Humanities I / Eng 1 Adv") ?? null, "Essay Draft: Rhetoric Analysis", "Assessments", null, 100.0, isoOffset(2), 0, 0, "canvas", ""],
-    [classIds.get("Geometry Advanced") ?? null, "Math Set 7: Triangle Proofs", "Progress", null, 100.0, isoOffset(-1), 0, 1, "canvas", ""],
-    [classIds.get("AP Computer Science Prin") ?? null, "Python Loops Mini-Project", "Assessments", 93.0, 100.0, isoOffset(-5), 1, 0, "hac", shortDateOffset(-5)],
-    [classIds.get("Debate I") ?? null, "Cross-Ex Brief Outline", "Progress", null, 100.0, isoOffset(4), 0, 0, "manual", ""],
+    [classIds.get("AP Chemistry") ?? null, "Unit 4 Chemical Reactions Quiz", "Progress", 84.0, 100.0, isoOffset(-2), 1, 0, "hac", shortDateOffset(-2)],
+    [classIds.get("AP Chemistry") ?? null, "Stoichiometry & Limiting Reactants Lab", "Assessments", 92.0, 100.0, isoOffset(-4), 1, 0, "hac", shortDateOffset(-4)],
+    [classIds.get("AP World History") ?? null, "Unit 3 Land-Based Empires SAQ", "Assessments", 95.0, 100.0, isoOffset(-3), 1, 0, "hac", shortDateOffset(-3)],
+    [classIds.get("AP World History") ?? null, "DBQ Thesis & Document Analysis", "Progress", 96.0, 100.0, isoOffset(-1), 1, 0, "hac", shortDateOffset(-1)],
+    [classIds.get("English II Advanced") ?? null, "Rhetorical Analysis Essay Draft", "Assessments", null, 100.0, isoOffset(2), 0, 0, "canvas", ""],
+    [classIds.get("Algebra II Advanced") ?? null, "Quadratic Systems Problem Set 6", "Progress", null, 100.0, isoOffset(-1), 0, 1, "canvas", ""],
+    [classIds.get("AP Computer Science A") ?? null, "ArrayList & Inheritance Lab", "Assessments", 98.0, 100.0, isoOffset(-5), 1, 0, "hac", shortDateOffset(-5)],
+    [classIds.get("AP Psychology with Social Studies Research") ?? null, "Unit 3 Sensation & Perception Study Guide", "Progress", null, 100.0, isoOffset(3), 0, 0, "manual", ""],
+    [classIds.get("Spanish 3 Advanced") ?? null, "Subjunctive Mood Oral Presentation", "Assessments", 93.0, 100.0, isoOffset(-2), 1, 0, "hac", shortDateOffset(-2)],
+    [classIds.get("Art II Ceramics") ?? null, "Wheel-Thrown Vessel Glaze Critique", "Assessments", 97.0, 100.0, isoOffset(-4), 1, 0, "hac", shortDateOffset(-4)],
   ];
 
   for (const [cid, title, cat, score, total, due, comp, missing, src, posted] of sampleAssignments) {
@@ -488,19 +490,22 @@ export function seedDemoData(): UserRecord {
 
   const planCourses: Array<[string, number, string, string, string, number, string]> = [
     ["Mathematics", 8, "MTH11100HY", "Algebra 1 Adv HS", "Adv", 1.0, "completed"],
-    ["Mathematics", 9, "MTH23200Y", "Geometry Adv", "Adv", 1.0, "in_progress"],
-    ["Mathematics", 10, "MTH33200Y", "Algebra 2 Adv", "Adv", 1.0, "requested"],
-    ["Mathematics", 11, "MTH44000Y", "AP Precalculus", "AP", 1.0, "planned"],
-    ["Mathematics", 12, "MTH54000Y", "AP Calculus BC", "AP", 1.0, "planned"],
-    ["Science", 9, "SCI21100Y", "AP Biology", "AP", 1.0, "in_progress"],
-    ["Science", 10, "SCI34400Y", "AP Physics 1", "AP", 1.0, "requested"],
-    ["Language Arts", 9, "ELA11500Y", "GT Humanities I / Eng 1 Adv", "Adv", 1.0, "in_progress"],
-    ["Language Arts", 10, "ELA22000Y", "English 2 Adv", "Adv", 1.0, "requested"],
-    ["Social Studies", 9, "SST21100Y", "AP Human Geography", "AP", 1.0, "in_progress"],
-    ["Social Studies", 10, "SST22400Y", "GT Humanities 2 / AP World", "AP", 1.0, "requested"],
+    ["Mathematics", 9, "MTH23200Y", "Geometry Advanced", "Adv", 1.0, "completed"],
+    ["Mathematics", 10, "MTH12200Y", "Algebra II Advanced", "Adv", 1.0, "in_progress"],
+    ["Mathematics", 11, "MTH34300Y", "AP Pre Calculus", "AP", 1.0, "planned"],
+    ["Mathematics", 12, "MTH45305Y", "AP Calculus BC", "AP", 1.0, "planned"],
+    ["Science", 9, "SCI11200Y", "Biology Advanced", "Adv", 1.0, "completed"],
+    ["Science", 10, "SCI24300Y", "AP Chemistry", "AP", 1.0, "in_progress"],
+    ["Science", 11, "SCI34400Y", "AP Physics 1", "AP", 1.0, "planned"],
+    ["Language Arts", 9, "ELA11200Y", "English I Advanced", "Adv", 1.0, "completed"],
+    ["Language Arts", 10, "ELA12200Y", "English II Advanced", "Adv", 1.0, "in_progress"],
+    ["Social Studies", 9, "SST11500Y", "AP Human Geography", "AP", 1.0, "completed"],
+    ["Social Studies", 10, "SST22300Y", "AP World History", "AP", 1.0, "in_progress"],
     ["World Languages", 8, "03996000", "Other Foreign Lang 4", "Reg", 1.0, "completed"],
-    ["Technology", 9, "TEC21250Y", "AP Computer Science Prin", "AP", 1.0, "in_progress"],
-    ["Technology", 10, "TEC31200Y", "Computer Science 1 Adv", "Adv", 1.0, "requested"],
+    ["World Languages", 10, "FLG23200Y", "Spanish 3 Advanced", "Adv", 1.0, "in_progress"],
+    ["Technology", 10, "TEC21300Y", "AP Computer Science A", "AP", 1.0, "in_progress"],
+    ["Electives", 10, "SST45500Y", "AP Psychology with Social Studies Research", "AP", 1.0, "in_progress"],
+    ["Fine Arts", 10, "FNA12102Y", "Art II Ceramics", "Reg", 1.0, "in_progress"],
   ];
 
   for (const [subj, gl, code, cname, tier, cr, st] of planCourses) {
