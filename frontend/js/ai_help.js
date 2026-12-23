@@ -252,9 +252,14 @@ window.renderAiHelpSection = async function (container) {
             <strong style="font-size: 0.85rem;">📚 Notebook Sources</strong>
             <span class="pill" style="font-size: 0.7rem;">${sources.length} yours · ${supaSources.length} Supabase AP</span>
           </div>
-          <button type="button" class="btn btn-secondary btn-sm" id="open-sources-modal-btn" onclick="openNotebookSourcesModal()">
-            + Add Source (PDF · Drive · Video · Web)
-          </button>
+          <div style="display: flex; gap: 6px; flex-wrap: wrap;">
+            <button type="button" class="btn btn-secondary btn-sm" id="open-gdrive-btn" onclick="openNotebookSourcesModal('gdrive')">
+              ${window.gdriveAccessToken ? "☁️ Google Drive ✓" : "☁️ Google Drive"}
+            </button>
+            <button type="button" class="btn btn-secondary btn-sm" id="open-sources-modal-btn" onclick="openNotebookSourcesModal()">
+              + Add Source (PDF · Drive · Video · Web)
+            </button>
+          </div>
         </div>
         ${sourcesRowHtml}
       </div>
@@ -487,9 +492,25 @@ window.openNotebookSourcesModal = function (tab) {
   if (!dlg.open) dlg.showModal();
 };
 
+function friendlyDriveMimeLabel(mime) {
+  const m = String(mime || "").toLowerCase();
+  if (m === "application/vnd.google-apps.document") return "Google Doc";
+  if (m === "application/vnd.google-apps.presentation") return "Google Slides";
+  if (m === "application/vnd.google-apps.spreadsheet") return "Google Sheet";
+  if (m === "application/pdf") return "PDF";
+  if (m.includes("wordprocessingml")) return "Word Doc";
+  if (m.includes("presentationml")) return "PowerPoint";
+  if (m === "text/csv") return "CSV";
+  if (m.startsWith("text/")) return "Text";
+  return m.split(".").pop() || "File";
+}
+
 function renderNotebookSourceModalBody(dlg) {
   const tab = window.activeSourceModalTab || "upload";
   const serverClientId = window.lastAiStudioData?.google_drive_client_id || "";
+  if (serverClientId) {
+    localStorage.removeItem("scholaraim_gdrive_client_id");
+  }
   const effectiveClientId = serverClientId || localStorage.getItem("scholaraim_gdrive_client_id") || "";
   const originUrl = window.location.origin;
 
@@ -532,11 +553,17 @@ function renderNotebookSourceModalBody(dlg) {
               <div class="row-between" style="flex-wrap: wrap; gap: 8px;">
                 <div>
                   <strong>${driveSignedIn ? "✅ Connected to Google Drive" : "☁️ Connect your Google Drive"}</strong>
-                  <div class="small muted">${driveSignedIn ? "Browse your Google Docs, Slides, Sheets &amp; PDFs below." : "Sign in with Google to pick files directly from your Drive (read-only access)."}</div>
+                  <div class="small muted">${driveSignedIn ? "Browse your Google Docs, Slides, Sheets &amp; PDFs below (including Shared Drives)." : "Sign in with Google to pick files directly from your Drive (read-only access)."}</div>
                 </div>
-                <button type="button" class="btn btn-primary btn-sm" onclick="signInWithGoogleDrive()">
-                  ${driveSignedIn ? "🔄 Reconnect Drive" : "Sign in with Google Drive"}
-                </button>
+                <div style="display: flex; gap: 6px; flex-wrap: wrap;">
+                  ${
+                    driveSignedIn
+                      ? `<button type="button" class="btn btn-secondary btn-sm" onclick="searchGoogleDriveFiles()">🔄 Sync Files</button>
+                         <button type="button" class="btn btn-secondary btn-sm" onclick="signInWithGoogleDrive()">Switch Account</button>
+                         <button type="button" class="btn btn-ghost btn-sm" onclick="disconnectGoogleDrive()">Disconnect</button>`
+                      : `<button type="button" class="btn btn-primary btn-sm" onclick="signInWithGoogleDrive()">☁️ Sign in with Google Drive</button>`
+                  }
+                </div>
               </div>
               ${
                 driveSignedIn
@@ -554,14 +581,17 @@ function renderNotebookSourceModalBody(dlg) {
                             <div class="list-row" style="background: var(--surface-muted); border: 1px solid var(--border); border-radius: 10px; padding: 8px 10px; margin: 0;">
                               <div style="flex: 1; min-width: 0;">
                                 <strong class="small" style="display: block; overflow: hidden; text-overflow: ellipsis; white-space: nowrap;">${esc(f.name)}</strong>
-                                <span class="muted" style="font-size: 0.72rem;">${esc((f.mimeType || "").split(".").pop())}</span>
+                                <span class="muted" style="font-size: 0.72rem;">${esc(friendlyDriveMimeLabel(f.mimeType))}</span>
                               </div>
                               <button type="button" class="btn btn-primary btn-sm" onclick="importGoogleDriveFile('${esc(f.id)}', this)">+ Import</button>
                             </div>`
                               )
                               .join("")
-                          : `<div class="muted small">Click Search to load your recent Google Docs, Slides, and PDFs.</div>`
+                          : `<div class="muted small">Click Sync Files or Search to load your recent Google Docs, Slides, and PDFs.</div>`
                       }
+                    </div>
+                    <div style="display: flex; justify-content: flex-end; gap: 8px;">
+                      <button type="button" class="btn btn-primary btn-sm" onclick="closeNotebookSourcesModalAndRefresh()">Done</button>
                     </div>
                   `
                   : ""
@@ -631,9 +661,32 @@ function renderNotebookSourceModalBody(dlg) {
 
 window.saveCustomGdriveClientId = function () {
   const val = (document.getElementById("nb-gdrive-cid-input")?.value || "").trim();
+  const statusEl = document.getElementById("nb-src-status");
   if (!val) return;
+  if (!val.endsWith(".apps.googleusercontent.com")) {
+    if (statusEl) {
+      statusEl.textContent = "Please enter a valid Web OAuth Client ID ending in .apps.googleusercontent.com (not the Client Secret).";
+    }
+    return;
+  }
   localStorage.setItem("scholaraim_gdrive_client_id", val);
   openNotebookSourcesModal("gdrive");
+};
+
+window.disconnectGoogleDrive = function () {
+  window.gdriveAccessToken = null;
+  window.gdriveFilesCache = [];
+  const dlg = document.getElementById("notebook-source-dialog");
+  if (dlg) renderNotebookSourceModalBody(dlg);
+};
+
+window.closeNotebookSourcesModalAndRefresh = async function () {
+  const dlg = document.getElementById("notebook-source-dialog");
+  if (dlg && dlg.open) dlg.close();
+  if (window._gdriveImportedAny) {
+    window._gdriveImportedAny = false;
+    await window.renderAiHelpSection(document.getElementById("page-content"));
+  }
 };
 
 function loadGoogleGsiScript() {
@@ -723,9 +776,14 @@ window.importGoogleDriveFile = async function (fileId, btnEl) {
         thread_id: tid,
       }),
     });
-    const dlg = document.getElementById("notebook-source-dialog");
-    if (dlg && dlg.open) dlg.close();
-    await window.renderAiHelpSection(document.getElementById("page-content"));
+    window._gdriveImportedAny = true;
+    if (btnEl) {
+      btnEl.textContent = "✓ Added";
+      btnEl.disabled = true;
+    }
+    if (statusEl) {
+      statusEl.textContent = "Imported to your thread! You can import more files or click Done.";
+    }
   } catch (err) {
     if (statusEl) statusEl.textContent = err.message;
     if (btnEl) {
