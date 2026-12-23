@@ -1,0 +1,8 @@
+{
+  "name": "ScholarAim",
+  "description": "All-in-one high school student portal for grades, GPA, assignments, college planning, and AI study help.",
+  "requestFramePermissions": [],
+  "majorCapabilities": [
+    "MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"
+  ]
+}
