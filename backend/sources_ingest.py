@@ -407,6 +407,8 @@ def list_google_drive_files(access_token: str, query: str = "", page_size: int =
                 "pageSize": max(1, min(50, int(page_size))),
                 "orderBy": "modifiedTime desc",
                 "fields": "files(id,name,mimeType,modifiedTime,webViewLink,size)",
+                "supportsAllDrives": "true",
+                "includeItemsFromAllDrives": "true",
             },
         )
     if resp.status_code == 401:
@@ -428,7 +430,7 @@ def import_google_drive_file(access_token: str, file_id: str) -> dict[str, Any]:
         meta_resp = client.get(
             f"https://www.googleapis.com/drive/v3/files/{urllib.parse.quote(fid)}",
             headers=headers,
-            params={"fields": "id,name,mimeType,webViewLink"},
+            params={"fields": "id,name,mimeType,webViewLink", "supportsAllDrives": "true"},
         )
         if meta_resp.status_code == 401:
             raise PermissionError("Google Drive session expired. Please sign in again.")
@@ -458,7 +460,7 @@ def import_google_drive_file(access_token: str, file_id: str) -> dict[str, Any]:
             return {"title": name[:120], "source_type": "gdrive", "source_url": web_link, "mime_type": mime, "content": text}
 
         # Regular binary file (PDF, DOCX, PPTX, TXT, etc.)
-        dl = client.get(f"https://www.googleapis.com/drive/v3/files/{urllib.parse.quote(fid)}", headers=headers, params={"alt": "media"})
+        dl = client.get(f"https://www.googleapis.com/drive/v3/files/{urllib.parse.quote(fid)}", headers=headers, params={"alt": "media", "supportsAllDrives": "true"})
         dl.raise_for_status()
         parsed = extract_uploaded_file(name, dl.content, mime)
         parsed["source_type"] = "gdrive"
